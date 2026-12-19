@@ -1,0 +1,40 @@
+{
+	"dimensions": {
+		"minecraft:overworld": {
+			"type": "hollowfrost:overworld",
+			"generator": {
+				"type": "hollowfrost:ruined_world",
+				"gap": 240,
+				"biome_source": {
+					"type": "hollowfrost:hollow_biomes",
+					"snowfield": "hollowfrost:frozen_waste",
+					"barrens": "hollowfrost:ash_barrens",
+					"highland": "hollowfrost:rocky_highland",
+					"district": "hollowfrost:ruined_district",
+                    "river": "hollowfrost:thaw_channel"
+				}
+			}
+		},
+		"minecraft:the_end": {
+			"type": "minecraft:the_end",
+			"generator": {
+				"type": "minecraft:noise",
+				"biome_source": {
+					"type": "minecraft:the_end"
+				},
+				"settings": "minecraft:end"
+			}
+		},
+		"minecraft:the_nether": {
+			"type": "minecraft:the_nether",
+			"generator": {
+				"type": "minecraft:noise",
+				"biome_source": {
+					"type": "minecraft:multi_noise",
+					"preset": "minecraft:nether"
+				},
+				"settings": "minecraft:nether"
+			}
+		}
+	}
+}

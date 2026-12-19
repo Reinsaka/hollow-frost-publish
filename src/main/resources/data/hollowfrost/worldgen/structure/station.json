@@ -1,0 +1,11 @@
+{
+  "type": "hollowfrost:landmark",
+  "biomes": [
+    "hollowfrost:ash_barrens",
+    "hollowfrost:frozen_waste",
+    "hollowfrost:rocky_highland",
+    "hollowfrost:ruined_district"
+  ],
+  "step": "surface_structures",
+  "spawn_overrides": {}
+}

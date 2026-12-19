@@ -1,0 +1,8 @@
+{
+  "hollowfrost.kettenrad.name": "Kettenrad · Linked Controller",
+  "hollowfrost.kettenrad.controls": "Use handheld controller to toggle   W/S drive   A/D turn   Space cut power",
+  "block.hollowfrost.searchlight": "Searchlight",
+  "hollowfrost.searchlight.angles": "Azimuth %s°  ·  Elevation %s°",
+  "hollowfrost.searchlight.tip": "Empty hand: use to turn, sneak-use to tilt (15° steps)",
+  "hollowfrost.searchlight.power": "Redstone disables · 45° cone · 32 block range"
+}

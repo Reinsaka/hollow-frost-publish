@@ -1,0 +1,34 @@
+# Gradle, development instances and generated content
+.gradle/
+.tools/
+build/
+out/
+run/
+runs/
+logs/
+crash-reports/
+*.log
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.zip
+*.hprof
+
+# Local settings and credentials
+local.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.key
+
+# Editors and platform metadata
+.idea/
+.vscode/
+.settings/
+*.iml
+.classpath
+.project
+.DS_Store
+Thumbs.db

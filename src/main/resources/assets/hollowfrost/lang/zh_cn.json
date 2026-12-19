@@ -1,0 +1,8 @@
+{
+  "hollowfrost.kettenrad.name": "履带车 · 红石遥控器",
+  "hollowfrost.kettenrad.controls": "手持遥控器右键启停  W/S 前后  A/D 转向  空格断动力",
+  "block.hollowfrost.searchlight": "探照灯",
+  "hollowfrost.searchlight.angles": "水平 %s°  ·  仰角 %s°",
+  "hollowfrost.searchlight.tip": "空手右键转向 · 潜行右键调俯仰（每档 15°）",
+  "hollowfrost.searchlight.power": "红石信号关灯 · 全锥角 45° · 射程 32 格"
+}

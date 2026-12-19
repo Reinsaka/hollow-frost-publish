@@ -1,0 +1,19 @@
+// Compile against a local NeoForge installation.
+def home = file(providers.gradleProperty('mcHome').orElse(providers.environmentVariable('HF_MC_HOME')).get())
+def profile = providers.gradleProperty('profile').getOrElse('1.21.1-NeoForge')
+def info = new groovy.json.JsonSlurper().parse(new File(home, "versions/$profile/${profile}.json"))
+def libs = new File(home, 'libraries')
+def neo = new File(libs,"net/neoforged/neoforge/$neo_version")
+def versionId = '1.21.1-20240808.144430'
+def filesForGame = info.libraries.findAll { dep ->
+    !dep.rules || (dep.name.endsWith(':natives-windows') && org.gradle.internal.os.OperatingSystem.current().isWindows())
+}.collect { dep ->
+    def parts = dep.name.split(':')
+    def name = parts[1] + '-' + parts[2] + (parts.size()>3 ? '-' + parts[3] : '') + '.jar'
+    new File(libs, parts[0].replace('.','/') + "/${parts[1]}/${parts[2]}/$name")
+}.findAll { it.isFile() }.unique()
+def named = [new File(neo, "neoforge-$neo_version-client.jar"),
+             new File(neo, "neoforge-$neo_version-universal.jar"),
+             new File(libs,"net/minecraft/client/$versionId/client-$versionId-srg.jar")]
+named.each { if(!it.exists()) throw new GradleException("Missing NeoForge library $it") }
+dependencies { compileOnly files(named + filesForGame) }

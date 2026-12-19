@@ -1,0 +1,30 @@
+{
+  "carvers": {},
+  "downfall": 0.55,
+  "effects": {
+    "water_fog_color": 2439498,
+    "sky_color": 9085896,
+    "fog_color": 12175321,
+    "water_color": 4157330
+  },
+  "features": [],
+  "has_precipitation": false,
+  "temperature": 0.45,
+  "spawners": {
+    "water_ambient": [
+      {
+        "type": "minecraft:salmon",
+        "weight": 6,
+        "minCount": 1,
+        "maxCount": 3
+      },
+      {
+        "type": "minecraft:cod",
+        "weight": 3,
+        "minCount": 1,
+        "maxCount": 2
+      }
+    ]
+  },
+  "spawn_costs": {}
+}

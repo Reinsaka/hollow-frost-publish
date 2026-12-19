@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.hollowfrost.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SkyMixin",
+    "SliceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

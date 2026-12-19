@@ -1,0 +1,62 @@
+import java.security.MessageDigest
+
+plugins { id 'java-library' }
+
+version = '2.10.0'
+group = 'dev.hollowfrost'
+base { archivesName = 'hollow-frost-neoforge-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+jar { from('LICENSE') { rename { 'LICENSE_hollowfrost' } } }
+def home = providers.gradleProperty('mcHome').orElse(providers.environmentVariable('HF_MC_HOME'))
+if (home.isPresent()) {
+    apply from: 'gradle/installed-client.gradle'
+} else {
+    apply from: 'gradle/neoforge.gradle'
+}
+
+// Resolve only the pinned dependencies, even when using an existing mods folder.
+def modsDir = file(providers.gradleProperty('modsDir')
+    .orElse(providers.environmentVariable('HF_MODS_DIR')).getOrElse('run/mods'))
+def manifestFile = file('gradle/dependencies.sha256')
+def pinnedMods = manifestFile.readLines('UTF-8').collectEntries { row ->
+    def (hash, name) = row.split('  ', 2)
+    [(new File(modsDir, name)): hash]
+}
+def verifyPack = tasks.register('verifyPack') {
+    inputs.file(manifestFile)
+    doLast {
+        pinnedMods.each { dep, expected ->
+            if (!dep.isFile()) throw new GradleException("Missing ${dep.name} in $modsDir. See README.md or set HF_MODS_DIR.")
+            def digest = MessageDigest.getInstance('SHA-256')
+            dep.withInputStream { input ->
+                byte[] buf = new byte[65536]
+                for (int n = input.read(buf); n > 0; n = input.read(buf)) digest.update(buf, 0, n)
+            }
+            if (digest.digest().encodeHex().toString() != expected)
+                throw new GradleException("SHA-256 mismatch: ${dep.name}")
+        }
+    }
+}
+
+dependencies {
+    compileOnly files(pinnedMods.keySet())
+}
+// Create bundles its API dependencies as jar-in-jar. They are needed by javac only.
+def embedded = tasks.register('extractCreateApi', Sync) {
+    dependsOn verifyPack
+    from { zipTree(new File(modsDir, 'create-1.21.1-6.0.10.jar')) }
+    include 'META-INF/jarjar/*.jar'
+    from { zipTree(new File(modsDir, 'create-aeronautics-bundled-1.21.1-1.3.3.jar')) }
+    from({ zipTree(new File(modsDir, 'sable-neoforge-1.21.1-2.0.6.jar')) }) {
+        include 'META-INF/jarjar/sable-companion-*.jar'
+    }
+    into layout.buildDirectory.dir('compile-api')
+}
+dependencies {
+    compileOnly files(fileTree(layout.buildDirectory.dir('compile-api')) { include '**/*.jar' }).builtBy(embedded)
+}

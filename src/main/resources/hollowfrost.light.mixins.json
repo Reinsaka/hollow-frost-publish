@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.hollowfrost.light.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LevelMixin",
+    "LightMixin",
+    "ChunkMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
