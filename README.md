@@ -173,11 +173,6 @@ $env:HF_MODS_DIR = Join-Path $env:HF_MC_HOME 'versions/1.21.1-NeoForge/mods'
 
 出生箱固定提供已配对的 Create 红石遥控器、面包、烤马铃薯、三件石制工具、火把和少量材料。其他补给使用有种子的单次开箱战利品。没有自定义寒冷或口渴。仅在本生成器的主世界过滤自然生物，保留鳕鱼和鲑鱼，限制鱼类掉落、钓鱼、常规作物生长和骨粉。矿石随新地形生成。这里没有全面改写原版或所有附属模组的合成表，跨维度带入资源和玩家自建的自动化有额外途径。
 
-### 视觉参考
-
-17 种路网各自抽中概率为 1/17。参考了 [Geoff Boeing 的同尺度街网对比图](https://geoffboeing.com/2017/01/square-mile-street-network-visualization/)与 [KIT 住宅街道布局图第 9 页](https://istb.iesl.kit.edu/downloads/120507_STBA1_03_DensityVL_web.pdf#page=9)中的街区长宽变化、弯曲平行路、回环和树枝路，以及[官方背景美术](https://girls-last-tour.com/special/art.html)。外部图片未打包。
-
-检索了[多层都市构造解析视频](https://www.youtube.com/watch?v=1lkEVv-NA1M)、[第三集升降塔图文](https://benigmatica.wordpress.com/2017/10/21/girls-last-tour-episode-03/)、[第四集石像和神殿讨论](https://wrongeverytime.com/2019/06/21/girls-last-tour-episode-4/)与[第九集水槽场景资料](https://www.animatetimes.com/news/details.php?id=1512033913)。上站玻璃顶、雪地列像、过滤水池和多层工业走廊均由方块程序生成。
 
 ## 许可
 
