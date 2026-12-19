@@ -182,3 +182,9 @@ $env:HF_MODS_DIR = Join-Path $env:HF_MC_HOME 'versions/1.21.1-NeoForge/mods'
 ## 许可
 
 项目采用 [MIT 许可证](LICENSE)。Minecraft、NeoForge 及第三方模组遵循各自的许可条款。
+
+## 版权
+
+原作｜つくみず《少女终末旅行》
+动画制作｜WHITE FOX 
+项目仅为非官方免费同人作品，不涉及任何商业盈利，严禁任何个人或渠道进行商用行为。
