@@ -7,5 +7,6 @@
   "hollowfrost.searchlight.power": "红石信号关灯 · 全锥角 45° · 射程 32 格",
   "entity.hollowfrost.half_track": "雪原履带车",
   "hollowfrost.half_track.hint": "W/S 前进和倒车   A/D 转向   Shift 下车   潜行右键打开尾箱",
+  "hollowfrost.half_track.rear": "后座乘客   Shift 下车",
   "hollowfrost.half_track.cargo": "履带车尾箱"
 }

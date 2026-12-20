@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="hollowfrost"
-version="2.11.0"
+version="2.11.1"
 displayName="Hollow Frost"
 authors="Hollow Frost contributors"
 logoFile="assets/hollowfrost/icon.png"
@@ -98,3 +98,6 @@ config="hollowfrost.client.mixins.json"
 
 [[mixins]]
 config="hollowfrost.light.mixins.json"
+
+[[mixins]]
+config="hollowfrost.vehicle.mixins.json"

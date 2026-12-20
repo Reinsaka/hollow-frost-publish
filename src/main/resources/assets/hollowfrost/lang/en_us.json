@@ -7,5 +7,6 @@
   "hollowfrost.searchlight.power": "Redstone disables · 45° cone · 32 block range",
   "entity.hollowfrost.half_track": "Snow Half-track",
   "hollowfrost.half_track.hint": "W/S drive   A/D turn   Shift dismount   Sneak-use for cargo",
+  "hollowfrost.half_track.rear": "Rear seat   Shift to dismount",
   "hollowfrost.half_track.cargo": "Half-track storage"
 }

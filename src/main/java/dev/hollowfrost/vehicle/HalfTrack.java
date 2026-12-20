@@ -21,17 +21,28 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /** A server-driven half-track. Local +Z points toward the single front wheel. */
 public final class HalfTrack extends Entity {
+    public static final float WIDTH_SCALE = 1.2f, HEIGHT_SCALE = 1.1f;
+    // Vanilla dry, level sprint at 20 TPS. Keyboard axes arrive multiplied by 0.98.
+    private static final double FORWARD_SPEED = 5.612 * 1.2 / 20;
     private static final DeferredRegister<EntityType<?>> TYPES =
         DeferredRegister.create(Registries.ENTITY_TYPE, HollowFrost.MOD_ID);
     public static final Supplier<EntityType<HalfTrack>> TYPE = TYPES.register("half_track", () ->
         EntityType.Builder.<HalfTrack>of(HalfTrack::new, MobCategory.MISC)
-            .sized(1.78f, 1.56f).clientTrackingRange(10).updateInterval(1).build("hollowfrost:half_track"));
+            .sized(1.78f * WIDTH_SCALE, 1.56f * HEIGHT_SCALE).clientTrackingRange(10).updateInterval(1).build("hollowfrost:half_track"));
     private static final EntityDataAccessor<Boolean> LAMP =
         SynchedEntityData.defineId(HalfTrack.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Optional<UUID>> REAR =
+        SynchedEntityData.defineId(HalfTrack.class, EntityDataSerializers.OPTIONAL_UUID);
+    // Vanilla transmits headings in 1.40625 degree increments, visible at full lock.
+    private static final EntityDataAccessor<Float> HEADING =
+        SynchedEntityData.defineId(HalfTrack.class, EntityDataSerializers.FLOAT);
+    private int lastLookTick = -1;
     private final SimpleContainer trunk = new SimpleContainer(27) {
         @Override public boolean stillValid(Player player) {
             return HalfTrack.this.isAlive() && player.distanceToSqr(HalfTrack.this) < 64;
@@ -56,15 +67,19 @@ public final class HalfTrack extends Entity {
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
         data.define(LAMP, true);
+        data.define(REAR, Optional.empty());
+        data.define(HEADING, 0f);
     }
 
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         ContainerHelper.saveAllItems(tag, trunk.getItems(), registryAccess());
         tag.putBoolean("Lamp", lit());
+        entityData.get(REAR).ifPresent(id -> tag.putUUID("RearRider", id));
     }
 
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
         trunk.clearContent();
+        entityData.set(REAR, tag.hasUUID("RearRider") ? Optional.of(tag.getUUID("RearRider")) : Optional.empty());
         ContainerHelper.loadAllItems(tag, trunk.getItems(), registryAccess());
         entityData.set(LAMP, !tag.contains("Lamp") || tag.getBoolean("Lamp"));
     }
@@ -77,21 +92,64 @@ public final class HalfTrack extends Entity {
         return rider instanceof Player && getPassengers().size() < 2;
     }
 
-    private AABB hull(float yaw) {
+    private boolean rear(Entity rider) {
+        return rider.getUUID().equals(entityData.get(REAR).orElse(null));
+    }
+
+    private Entity driver() {
+        for (Entity rider : getPassengers()) if (!rear(rider)) return rider;
+        return null;
+    }
+
+    @Override protected void addPassenger(Entity rider) {
+        // Vanilla can mount riders directly when restoring a save or via /ride.
+        if (!level().isClientSide && driver() != null) entityData.set(REAR, Optional.of(rider.getUUID()));
+        super.addPassenger(rider);
+    }
+
+    @Override protected void removePassenger(Entity rider) {
+        super.removePassenger(rider);
+        if (!level().isClientSide && rear(rider)) entityData.set(REAR, Optional.empty());
+    }
+
+    private AABB tracks(float yaw) {
         double angle = Math.toRadians(yaw);
-        double x = .88 + .59 * Math.abs(Math.sin(angle));
-        double z = .88 + .59 * Math.abs(Math.cos(angle));
+        double x = .83 * WIDTH_SCALE + .47 * Math.abs(Math.sin(angle));
+        double z = .83 * WIDTH_SCALE + .47 * Math.abs(Math.cos(angle));
         return new AABB(getX()-x, getY(), getZ()-z, getX()+x, getY()+getBbHeight(), getZ()+z);
     }
-    @Override protected AABB makeBoundingBox() { return hull(getYRot()); }
+
+    @Override protected AABB makeBoundingBox() {
+        return new HalfTrackBounds(position(), getYRot());
+    }
 
     private Vec3 forward() { return Vec3.directionFromRotation(0, getYRot()); }
 
+    // Match the renderer's roll, pitch and yaw, in that order, around the axle.
+    private Vec3 mountPoint(double y, double z) {
+        return new Vec3(0, y * HEIGHT_SCALE, z).zRot(-bank * Mth.DEG_TO_RAD)
+            .xRot(-getXRot() * Mth.DEG_TO_RAD).yRot(-getYRot() * Mth.DEG_TO_RAD)
+            .add(0, suspension, 0);
+    }
+
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions size, float scale) {
-        boolean driver = passenger == getFirstPassenger();
-        double offset = driver ? .5 : -.58;
-        return Vec3.directionFromRotation(getXRot(), getYRot()).scale(offset)
-            .add(0, (driver ? .97 : 1.08) + suspension, 0);
+        return rear(passenger) ? mountPoint(1.08, -.625) : mountPoint(.97, .5);
+    }
+
+    @Override protected void positionRider(Entity rider, MoveFunction move) {
+        super.positionRider(rider, move);
+        if (!level().isClientSide || !(rider instanceof Player player)) return;
+        // ClientLevel saves the passenger's old pose AFTER the vehicle ticks.
+        // Apply the turn here so camera, head and chassis interpolate together.
+        if (player.isLocalPlayer() && lastLookTick != tickCount) {
+            lastLookTick = tickCount;
+            float rotation = Mth.wrapDegrees(getYRot() - yRotO);
+            player.setYRot(player.getYRot() + rotation);
+            player.setYHeadRot(player.getYRot());
+            player.yHeadRotO = player.yHeadRot - Mth.wrapDegrees(player.yHeadRot - player.yHeadRotO);
+        }
+        player.yBodyRot = getYRot();
+        player.yBodyRotO = yRotO;
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity rider) {
@@ -102,7 +160,8 @@ public final class HalfTrack extends Entity {
             if (Math.abs(y-getY()) > 1.2) continue;
             var feet = new Vec3(point.x, y, point.z);
             var box = rider.getDimensions(Pose.STANDING).makeBoundingBox(feet);
-            if (level().noCollision(rider, box) && !getBoundingBox().intersects(box)) return feet;
+            if (level().noCollision(rider, box) && getBoundingBox() instanceof HalfTrackBounds bounds
+                && !bounds.intersectsBody(box)) return feet;
         }
         return super.getDismountLocationForPassenger(rider);
     }
@@ -116,36 +175,49 @@ public final class HalfTrack extends Entity {
     }
 
     @Override public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
-        double z = hit.dot(forward());
-        if (player.isSecondaryUseActive() || z < -1.02) return openCargo(player);
-        if (z > 1.02 && hit.y > .96 && Math.abs(hit.dot(forward().yRot(Mth.HALF_PI))) < .38) {
+        if (player.isSecondaryUseActive()) return openCargo(player);
+        Vec3 local = hit.yRot(getYRot() * Mth.DEG_TO_RAD);
+        double z = local.z, x = Math.abs(local.x);
+        if (z < -1.015 && x <= .61 && hit.y > .89) return openCargo(player);
+        if (z > 1.02 && hit.y > .96 * HEIGHT_SCALE && x < .38 * WIDTH_SCALE) {
             if (!level().isClientSide) entityData.set(LAMP, !lit());
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        return InteractionResult.PASS;
+        return board(player, z < -.15);
     }
 
     @Override public InteractionResult interact(Player player, InteractionHand hand) {
-        if (player.isSecondaryUseActive()) return openCargo(player);
+        return player.isSecondaryUseActive() ? openCargo(player) : board(player, false);
+    }
+
+    private InteractionResult board(Player player, boolean preferRear) {
         if (!canAddPassenger(player) || player.isPassenger()) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        if (!player.startRiding(this)) return InteractionResult.PASS;
+        boolean takeRear = driver() != null || (preferRear && getPassengers().isEmpty());
+        Optional<UUID> old = entityData.get(REAR);
+        if (takeRear) entityData.set(REAR, Optional.of(player.getUUID()));
+        else if (getPassengers().isEmpty()) entityData.set(REAR, Optional.empty());
+        if (!player.startRiding(this)) {
+            entityData.set(REAR, old);
+            return InteractionResult.PASS;
+        }
+        positionRider(player);
         player.setYRot(getYRot());
         player.setYHeadRot(getYRot());
         if (player instanceof ServerPlayer serverPlayer)
             serverPlayer.connection.teleport(player.getX(), player.getY(), player.getZ(), getYRot(), 0);
-        if (player == getFirstPassenger())
-            player.displayClientMessage(Component.translatable("hollowfrost.half_track.hint"), true);
+        player.displayClientMessage(Component.translatable(takeRear
+            ? "hollowfrost.half_track.rear" : "hollowfrost.half_track.hint"), true);
         return InteractionResult.CONSUME;
     }
 
     // Movement stays authoritative on the server. Vanilla sends both riding
     // axes for passengers, so a rear passenger never owns the vehicle.
     private void drive(ServerLevel level) {
-        ServerPlayer driver = getFirstPassenger() instanceof ServerPlayer p ? p : null;
+        ServerPlayer driver = driver() instanceof ServerPlayer p ? p : null;
         int buttons = Kettenrad.signals(level, position(), driver);
-        float throttle = driver == null ? 0 : driver.zza;
-        float steer = driver == null ? 0 : driver.xxa;
+        float throttle = driver == null ? 0 : Mth.clamp(driver.zza / .98f, -1, 1);
+        float steer = driver == null ? 0 : Mth.clamp(driver.xxa / .98f, -1, 1);
         if (buttons != 0 && (driver == null || (Math.abs(throttle)+Math.abs(steer) < .01f))) {
             throttle = (buttons & 1) - ((buttons >> 1) & 1);
             steer = ((buttons >> 2) & 1) - ((buttons >> 3) & 1);
@@ -154,16 +226,15 @@ public final class HalfTrack extends Entity {
             speed = 0;
             throttle = steer = 0;
         }
-        double goal = throttle * (throttle < 0 ? .19 : .335);
+        double goal = throttle * (throttle < 0 ? .19 : FORWARD_SPEED);
         if (isInWater()) goal *= .25;
         if (onGround()) {
             double rate = Math.abs(goal) < .01 ? .042 : .022;
             speed += Mth.clamp(goal - speed, -rate, rate);
             steering = Mth.approach(steering, -steer * 3.25f, .95f);
             float yaw = getYRot() + steering;
-            if (level.noCollision(this, hull(yaw).deflate(1e-5))) {
+            if (level.noCollision(this, tracks(yaw).deflate(1e-5))) {
                 setYRot(yaw);
-                setBoundingBox(hull(yaw));
             }
         }
         Vec3 flat = forward().scale(speed);
@@ -176,7 +247,13 @@ public final class HalfTrack extends Entity {
             return;
         }
         setDeltaMovement(motion);
-        move(MoverType.SELF, motion);
+        // Only the tracks support the vehicle on terrain, never the overhanging stairs.
+        setBoundingBox(tracks(getYRot()));
+        try {
+            move(MoverType.SELF, motion);
+        } finally {
+            setBoundingBox(makeBoundingBox());
+        }
         if (horizontalCollision) speed *= .3;
         setDeltaMovement(flat.x, onGround() ? 0 : drop, flat.z);
     }
@@ -197,12 +274,12 @@ public final class HalfTrack extends Entity {
 
     private void followTerrain() {
         Vec3 ahead = forward().scale(1.33);
-        Vec3 side = forward().yRot(Mth.HALF_PI).scale(.67);
+        Vec3 side = forward().yRot(Mth.HALF_PI).scale(.67 * WIDTH_SCALE);
         Vec3 left = position().add(side), right = position().subtract(side);
         double frontLeft = ground(left.add(ahead)), frontRight = ground(right.add(ahead));
         double backLeft = ground(left.subtract(ahead)), backRight = ground(right.subtract(ahead));
         double slope = Math.atan2(backLeft+backRight-frontLeft-frontRight, 5.32);
-        double camber = Math.atan2(frontLeft+backLeft-frontRight-backRight, 2.68);
+        double camber = Math.atan2(frontLeft+backLeft-frontRight-backRight, 2.68 * WIDTH_SCALE);
         if (!level().isClientSide) {
             float target = onGround() || getDeltaMovement().y > -.45
                 ? Mth.clamp((float)Math.toDegrees(slope), -22, 22) : 0;
@@ -218,16 +295,17 @@ public final class HalfTrack extends Entity {
         previousBank = bank;
         previousSuspension = suspension;
         double previousY = getY();
-        if (level() instanceof ServerLevel server) drive(server);
+        if (level() instanceof ServerLevel server) {
+            drive(server);
+            entityData.set(HEADING, getYRot());
+        }
         else interpolate();
         // Absorb the first part of a collision step, then settle onto the sampled slope.
         suspension = Mth.clamp(suspension - (float)(getY()-previousY), -.50f, .22f);
         followTerrain();
         BeamField field = BeamField.of(level());
         if (lit()) {
-            Vec3 nose = Vec3.directionFromRotation(getXRot(), getYRot());
-            Vec3 up = Vec3.directionFromRotation(getXRot()-90, getYRot());
-            Vec3 lamp = position().add(nose.scale(1.49)).add(up.scale(1.27)).add(0,suspension,0);
+            Vec3 lamp = position().add(mountPoint(1.27, 1.49));
             field.headlight(getUUID(), lamp, Vec3.directionFromRotation(getXRot()+10, getYRot()));
         } else field.removeHeadlight(getUUID());
     }
@@ -259,17 +337,12 @@ public final class HalfTrack extends Entity {
         if (interpolation > 0) {
             Vec3 before = position();
             float alpha = 1f / interpolation--;
-            rotation = Mth.wrapDegrees(targetYaw - getYRot()) * alpha;
+            float heading = entityData.get(HEADING);
+            // Fall back to the packet on spawn/teleport before the metadata arrives.
+            if (Math.abs(Mth.wrapDegrees(heading - targetYaw)) > 1.5f) heading = targetYaw;
+            rotation = Mth.wrapDegrees(heading - getYRot()) * alpha;
             setYRot(getYRot()+rotation);
-            // The two tracks are 20 model units apart. They counter-rotate on a pivot turn.
-            differential += 10 * (float)Math.toRadians(rotation);
-            for (Entity rider : getPassengers()) {
-                if (rider instanceof Player player && player.isLocalPlayer()) {
-                    player.setYRot(player.getYRot()+rotation);
-                    player.setYHeadRot(player.getYHeadRot()+rotation);
-                    player.setYBodyRot(getYRot());
-                }
-            }
+            differential += 10 * WIDTH_SCALE * (float)Math.toRadians(rotation);
             setXRot(Mth.lerp(alpha, getXRot(), targetPitch));
             setPos(before.lerp(new Vec3(targetX,targetY,targetZ), alpha));
             distance += (float)position().subtract(before).dot(forward());

@@ -33,7 +33,7 @@ public final class HalfTrackRenderer extends EntityRenderer<HalfTrack> {
 
     public HalfTrackRenderer(EntityRendererProvider.Context context) {
         super(context);
-        shadowRadius = 1.03f;
+        shadowRadius = 1.18f;
     }
 
     @Override public ResourceLocation getTextureLocation(HalfTrack entity) { return PAINT; }
@@ -45,6 +45,7 @@ public final class HalfTrackRenderer extends EntityRenderer<HalfTrack> {
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees(car.getViewXRot(partial)));
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partial, car.previousBank, car.bank)));
+        pose.scale(HalfTrack.WIDTH_SCALE, HalfTrack.HEIGHT_SCALE, 1);
         var mesh = new Mesh(pose, buffer.getBuffer(RenderType.entityCutout(PAINT)), light);
         float travel = 16*Mth.lerp(partial,car.previousDistance,car.distance);
         float steering = Mth.lerp(partial,car.previousTurn,car.turn);
@@ -115,6 +116,18 @@ public final class HalfTrackRenderer extends EntityRenderer<HalfTrack> {
             for(int side : new int[]{-1,1}) box(IRON,side*5.2,17.9,-21,.85,8.7,9.8);
             box(IRON,0,19.6,-26.1,2.5,3.4,.55);
             box(BRASS,0,19.8,-26.46,1.5,2.4,.35);
+            // Two offset, ribbed steel boarding treads below the cargo latch.
+            for(int i=0;i<2;i++) {
+                double y=5.9+6.9*i, z=-34.5+6*i;
+                box(IRON,0,y,z,20,1.2,6);
+                box(EDGE,0,y+.1,z-3,20,.9,.35);
+                for(int j=-4;j<=4;j++) box(STEEL,2*j,y+.68,z,1,.2,5.6);
+                for(int side : new int[]{-1,1}) {
+                    box(UNDER,side*9,y-1,z+2,1.3,1.6,9);
+                    box(IRON,side*9,y+1.8,z+2.5,1.25,6.9,1.25);
+                    box(BRASS,side*9,y+.05,z-3.2,1.6,.7,.2);
+                }
+            }
         }
         // An articulated belt along two straight runs and two half circles.
         void belt(int side, float travel) {
