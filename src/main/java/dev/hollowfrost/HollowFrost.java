@@ -25,6 +25,7 @@ public class HollowFrost {
     public static final String MOD_ID="hollowfrost";
     public HollowFrost(IEventBus bus){
         dev.hollowfrost.light.Searchlight.register(bus);
+        dev.hollowfrost.vehicle.HalfTrack.register(bus);
         var generators=DeferredRegister.create(Registries.CHUNK_GENERATOR,MOD_ID);
         generators.register("ruined_world",()->HollowChunkGenerator.CODEC);
         generators.register(bus);

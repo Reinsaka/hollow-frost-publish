@@ -1,67 +1,56 @@
 package dev.hollowfrost.world.gen;
 
 import com.mojang.logging.LogUtils;
+import dev.hollowfrost.vehicle.HalfTrack;
+import net.minecraft.world.phys.Vec3;
 import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 import com.simibubi.create.content.contraptions.actors.seat.SeatBlock;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
-import dev.qwxon.tracks.content.blocks.sable_track.SableTrackBlockEntity;
-import dev.ryanhcode.offroad.content.blocks.wheel_mount.WheelMountBlockEntity;
-import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import com.simibubi.create.content.redstone.link.controller.LinkedControllerServerHandler;
 import com.simibubi.create.infrastructure.config.AllConfigs;
-import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;
-import com.copycatsplus.copycats.content.copycat.slope.CopycatSlopeBlock;
 import net.createmod.catnip.data.Couple;
 import java.util.List;
 import java.util.Collection;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import org.joml.Vector3d;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.saveddata.SavedData;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
-import static dev.hollowfrost.world.gen.LiftWorks.state;
 import static net.minecraft.core.Direction.*;
-import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
 
-/** One preassembled, south-facing half-track per new overworld. Only the
- * chassis UUID is persistent here. Sable owns the blocks, pose and movement. */
+/** One delivery per overworld. Existing Sable machines retain their original drive system. */
 public final class Kettenrad extends SavedData {
     private static final String FILE="hollowfrost_kettenrad";
     private static final Factory<Kettenrad> FACTORY=new Factory<>(Kettenrad::new,Kettenrad::load);
     private UUID bike;
     private UUID driver;
     private boolean pending;
+    private boolean nativeVehicle;
     private double heading=Double.NaN;
     private int trim;
 
     private static Kettenrad load(CompoundTag tag,HolderLookup.Provider registries) {
         var data=new Kettenrad();
         if(tag.hasUUID("Bike"))data.bike=tag.getUUID("Bike");
+        data.nativeVehicle=tag.getBoolean("HalfTrack");
         data.pending=data.bike==null && tag.getBoolean("Pending");
         return data;
     }
@@ -69,6 +58,7 @@ public final class Kettenrad extends SavedData {
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries) {
         if(bike!=null)tag.putUUID("Bike",bike);
         tag.putBoolean("Pending",pending);
+        tag.putBoolean("HalfTrack",nativeVehicle);
         return tag;
     }
 
@@ -84,98 +74,36 @@ public final class Kettenrad extends SavedData {
 
     public static void tick(ServerLevel level,int base) {
         var data=level.getDataStorage().get(FACTORY,FILE);
-        if(data==null || (!data.pending && data.bike==null))return;
-        var fleet=SubLevelContainer.getContainer(level);
-        if(fleet==null)return;
+        if(data==null || data.nativeVehicle)return;
         if(data.pending) {
             BlockPos bay=new BlockPos(-5,base+4,10);
             if(level.players().isEmpty() || !level.hasChunkAt(bay))return;
-            data.pending=false;
-            data.setDirty();
-            data.assemble(level,bay);
+            data.deliver(level,bay);
+            return;
         }
-        if(data.bike!=null && fleet.getSubLevel(data.bike) instanceof ServerSubLevel body && !body.isRemoved())
+        var fleet=SubLevelContainer.getContainer(level);
+        if(fleet!=null && data.bike!=null && fleet.getSubLevel(data.bike) instanceof ServerSubLevel body && !body.isRemoved())
             data.drive(level,body);
     }
 
-    private static BlockState facing(String name,Direction dir) {
-        return state(name).setValue(HORIZONTAL_FACING,dir);
-    }
-
-    private static ItemStack part(String name) {
-        return new ItemStack(BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(name)).orElseThrow());
-    }
-
-    private void assemble(ServerLevel level, BlockPos bay) {
-        // Both belts are continuous. Motors are staggered to isolate the two
-        // shafts within a single-block spine. The front fork holds a free tire.
-        Map<BlockPos,BlockState> frame=new LinkedHashMap<>();
-        for(int z=-2;z<=1;z++){
-            frame.put(bay.offset(-1,0,z),facing("tracks:track_mount",WEST));
-            frame.put(bay.offset(1,0,z),facing("tracks:track_mount",EAST));
+    private void deliver(ServerLevel level,BlockPos bay) {
+        HalfTrack vehicle = HalfTrack.TYPE.get().create(level);
+        if (vehicle == null) return;
+        for (int offset : new int[]{0, 3, -3}) {
+            vehicle.moveTo(bay.getX()+.5+offset, bay.getY(), bay.getZ()+.5, 0, 0);
+            if (!level.noCollision(vehicle,vehicle.getBoundingBox()) ||
+                !level.noCollision(vehicle,vehicle.getBoundingBox().move(0,1,0))) continue;
+            if (!level.addFreshEntity(vehicle)) return;
+            bike=vehicle.getUUID();
+            nativeVehicle=true;
+            pending=false;
+            setDirty();
+            LogUtils.getLogger().info("Delivered half-track {} at {}",bike,vehicle.position());
+            return;
         }
-        frame.put(bay.north(2),state("create:creative_motor").setValue(BlockStateProperties.FACING,EAST));
-        frame.put(bay.north(),state("create:railway_casing"));
-        frame.put(bay,state("create:andesite_casing"));
-        frame.put(bay.south(),state("create:creative_motor").setValue(BlockStateProperties.FACING,WEST));
-        // Pale stepped hull with pitched shoulders, handlebars and a single-centre tire.
-        var slab=Blocks.END_STONE_BRICK_SLAB.defaultBlockState();
-        var plate=Blocks.END_STONE_BRICKS.defaultBlockState();
-        var slope=state("copycats:copycat_slope").setValue(CopycatSlopeBlock.FACING,NORTH);
-        frame.put(bay.south(2),plate);
-        frame.put(bay.offset(-1,0,2),state("create:metal_girder"));
-        frame.put(bay.offset(-1,0,3),facing("offroad:wheel_mount",EAST));
-        frame.put(bay.offset(0,1,1),state("create:gray_seat"));
-        frame.put(bay.offset(0,1,2),slab);
-        frame.put(bay.offset(0,1,3),slope);
-        frame.put(bay.offset(0,1,-2),slab);
-        frame.put(bay.offset(0,1,-1),plate);
-        frame.put(bay.above(),facing("minecraft:end_stone_brick_stairs",NORTH));
-        frame.put(bay.north(3),facing("minecraft:end_stone_brick_stairs",SOUTH));
-        frame.put(bay.offset(-1,1,-2),state("create:gray_seat"));
-        frame.put(bay.offset(1,1,-2),Blocks.BLACK_WOOL.defaultBlockState());
-        var grip=state("create:shaft").setValue(BlockStateProperties.AXIS,Axis.X);
-        for(int x:new int[]{-1,1}){
-            frame.put(bay.offset(x,1,2),grip);
-            frame.put(bay.offset(x,1,-1),plate);
-            frame.put(bay.offset(x,1,0),slope);
-            for(int z=-2;z<=1;z++) frame.put(bay.offset(2*x,1,z),slab);
-            frame.put(bay.offset(2*x,1,2),slope);
-
-        }
-        var bounds=new BoundingBox3i(bay.offset(-2,0,-3),bay.offset(2,2,4));
-        for(var p:BlockPos.betweenClosed(bay.offset(-2,0,-3),bay.offset(2,2,4))){
-            if(!level.getBlockState(p).isAir()){
-                LogUtils.getLogger().warn("Skipped snow bike, occupied parking bay at {}",p);
-                return;
-            }
-        }
-        frame.forEach((pos,state)->level.setBlock(pos,state,2));
-        ServerSubLevel body=SubLevelAssemblyHelper.assembleBlocks(level,bay,frame.keySet(),bounds);
-        bike=body.getUniqueId();
-        body.setName("Kettenrad");
-        BlockPos origin=body.getPlot().getCenterBlock();
-        for(int x:new int[]{-1,1}){
-            for(int z=-2;z<=1;z++){
-                var mount=(SableTrackBlockEntity)level.getBlockEntity(origin.offset(x,0,z));
-                mount.setHeldItem(part(z==-2 || z==1?"tracks:small_track_drive_wheel":"tracks:small_suspension_track"));
-            }
-            var track=(SableTrackBlockEntity)level.getBlockEntity(origin.offset(x,0,0));
-            track.adjustTuning("spring",-10);
-            track.adjustTuning("grip",-12);
-            track.adjustTuning("drive",2);
-        }
-        for(var entry:frame.entrySet())if(entry.getValue()==slope){
-            var p=origin.offset(entry.getKey().subtract(bay));
-            if(level.getBlockEntity(p) instanceof ICopycatBlockEntity skin){
-                skin.setMaterial(plate);
-                skin.setConsumedItem(new ItemStack(Blocks.END_STONE_BRICKS));
-            }
-        }
-        var fork=(WheelMountBlockEntity)level.getBlockEntity(origin.offset(-1,0,3));
-        fork.getInventory().setItem(0,part("offroad:tire"));
-        fork.onStackChanged();
-        LogUtils.getLogger().info("Assembled Kettenrad {} outside the shelter at {}",bike,bay);
+        pending=false;
+        setDirty();
+        LogUtils.getLogger().warn("Occupied half-track parking area at {}",bay);
     }
 
     // The fender hides the small seat from eye height. Board from either
@@ -208,10 +136,9 @@ public final class Kettenrad extends SavedData {
 
     // Read live, server-validated Create handheld transmissions. Compare range
     // at the moving chassis, never against a remote Sable storage coordinate.
-    private static int signals(ServerLevel level,ServerSubLevel body,ServerPlayer rider){
+    public static int signals(ServerLevel level,Vec3 pos,ServerPlayer rider){
         var inputs=LinkedControllerServerHandler.receivedInputs.get(level);
         if(inputs.isEmpty())return 0;
-        var pos=body.logicalPose().position();
         double range=AllConfigs.server().logistics.linkRange.get();
         int mask=0;
         for(var player:level.players()){
@@ -250,7 +177,8 @@ public final class Kettenrad extends SavedData {
                 driver=rider.getUUID();
             }
         } else driver=null;
-        int buttons=signals(level,body,rider);
+        var originWorld=body.logicalPose().position();
+        int buttons=signals(level,new Vec3(originWorld.x(),originWorld.y(),originWorld.z()),rider);
         if((buttons&16)==0){
             throttle=switch(buttons&3){case 1->116;case 2->-78;default->0;};
             int steer=throttle==0?106:84;

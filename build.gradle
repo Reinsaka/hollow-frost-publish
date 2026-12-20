@@ -2,7 +2,7 @@ import java.security.MessageDigest
 
 plugins { id 'java-library' }
 
-version = '2.10.0'
+version = '2.11.0'
 group = 'dev.hollowfrost'
 base { archivesName = 'hollow-frost-neoforge-1.21.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

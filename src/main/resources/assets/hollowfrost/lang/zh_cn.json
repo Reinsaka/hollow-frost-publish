@@ -4,5 +4,8 @@
   "block.hollowfrost.searchlight": "探照灯",
   "hollowfrost.searchlight.angles": "水平 %s°  ·  仰角 %s°",
   "hollowfrost.searchlight.tip": "空手右键转向 · 潜行右键调俯仰（每档 15°）",
-  "hollowfrost.searchlight.power": "红石信号关灯 · 全锥角 45° · 射程 32 格"
+  "hollowfrost.searchlight.power": "红石信号关灯 · 全锥角 45° · 射程 32 格",
+  "entity.hollowfrost.half_track": "雪原履带车",
+  "hollowfrost.half_track.hint": "W/S 前进和倒车   A/D 转向   Shift 下车   潜行右键打开尾箱",
+  "hollowfrost.half_track.cargo": "履带车尾箱"
 }

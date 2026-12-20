@@ -56,10 +56,12 @@ public final class BeamField {
             return old!=null&&origin.distanceToSqr(old.origin)<.04&&axis.dot(old.axis)>.99985;
         }
     }
-    private final Map<BlockPos,Pose> poses=new HashMap<>();
+    // Static lamps use block positions, mobile lamps use persistent vehicle IDs.
+    private final Map<UUID,Pose> vehicles=new HashMap<>();
+    private final Map<Object,Pose> poses=new HashMap<>();
     private final Map<BlockPos,Head> lamps=new HashMap<>();
-    private final Map<BlockPos,Long2ObjectOpenHashMap<byte[]>> beams=new HashMap<>();
-    private final Set<BlockPos> pending=new HashSet<>();
+    private final Map<Object,Long2ObjectOpenHashMap<byte[]>> beams=new HashMap<>();
+    private final Set<Object> pending=new HashSet<>();
     private volatile Long2ObjectOpenHashMap<byte[]> light=new Long2ObjectOpenHashMap<>();
     private volatile boolean active;
     private static int index(int x,int y,int z){return (y&15)<<8|(z&15)<<4|(x&15);}
@@ -75,10 +77,25 @@ public final class BeamField {
     }
     public synchronized void remove(Head lamp){
         if(lamps.remove(lamp.getBlockPos(),lamp))pending.add(lamp.getBlockPos());
-        active=!lamps.isEmpty();
+        active=!lamps.isEmpty() || !vehicles.isEmpty();
+    }
+    public synchronized void headlight(UUID id,Vec3 source,Vec3 aim){
+        Pose pose = new Pose(source,aim.normalize());
+        if(pose.near(vehicles.get(id)))return;
+        vehicles.put(id,pose);
+        pending.add(id);
+        active=true;
+    }
+    public synchronized void removeHeadlight(UUID id){
+        if(vehicles.remove(id)!=null)pending.add(id);
+        active=!lamps.isEmpty() || !vehicles.isEmpty();
     }
     private synchronized void chunk(ChunkPos c,boolean unload){
         if(!active)return;
+        vehicles.forEach((id,pose)->{
+            var pos=BlockPos.containing(pose.origin);
+            if(Math.abs((pos.getX()>>4)-c.x)<=2 && Math.abs((pos.getZ()>>4)-c.z)<=2)pending.add(id);
+        });
         var it=lamps.keySet().iterator();
         while(it.hasNext()){
             BlockPos p=it.next();
@@ -90,7 +107,7 @@ public final class BeamField {
             }
             if(unload&&dx==0&&dz==0)it.remove();
         }
-        active=!lamps.isEmpty();
+        active=!lamps.isEmpty() || !vehicles.isEmpty();
     }
     public static boolean opaque(net.minecraft.world.level.block.state.BlockState state){
         // A thin snow layer is shaded from its own cell, not the cell above.
@@ -115,14 +132,14 @@ public final class BeamField {
         }
         if(pending.isEmpty())return;
         LongSet changed=new LongOpenHashSet();
-        for(BlockPos p:pending){
+        for(Object p:pending){
             var previous=beams.remove(p);
             if(previous!=null)changed.addAll(previous.keySet());
             poses.remove(p);
             Head lamp=lamps.get(p);
-            if(lamp!=null&&!lamp.isRemoved()&&lamp.on()){
-                Pose pose=Pose.of(lamp,fleet);
-                if(pose==null)continue;
+            Pose pose=vehicles.get(p);
+            if(lamp!=null&&!lamp.isRemoved()&&lamp.on())pose=Pose.of(lamp,fleet);
+            if(pose!=null){
                 poses.put(p,pose);
                 var next=cast(l,pose);
                 beams.put(p,next);changed.addAll(next.keySet());

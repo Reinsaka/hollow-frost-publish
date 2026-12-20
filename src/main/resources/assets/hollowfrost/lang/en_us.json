@@ -4,5 +4,8 @@
   "block.hollowfrost.searchlight": "Searchlight",
   "hollowfrost.searchlight.angles": "Azimuth %s°  ·  Elevation %s°",
   "hollowfrost.searchlight.tip": "Empty hand: use to turn, sneak-use to tilt (15° steps)",
-  "hollowfrost.searchlight.power": "Redstone disables · 45° cone · 32 block range"
+  "hollowfrost.searchlight.power": "Redstone disables · 45° cone · 32 block range",
+  "entity.hollowfrost.half_track": "Snow Half-track",
+  "hollowfrost.half_track.hint": "W/S drive   A/D turn   Shift dismount   Sneak-use for cargo",
+  "hollowfrost.half_track.cargo": "Half-track storage"
 }
