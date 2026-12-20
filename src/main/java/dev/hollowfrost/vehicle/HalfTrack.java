@@ -50,7 +50,10 @@ public final class HalfTrack extends Entity {
     };
 
     private double speed;
+    private static final float MAX_TURN = 3.25f;
     private float steering;
+    // After a remote turn, wait for a new horizontal look before taking the wheel back.
+    private float remoteLook = Float.NaN;
     private int interpolation;
     private double targetX, targetY, targetZ;
     private float targetYaw, targetPitch;
@@ -108,6 +111,7 @@ public final class HalfTrack extends Entity {
     }
 
     @Override protected void removePassenger(Entity rider) {
+        if (!rear(rider)) remoteLook = Float.NaN;
         super.removePassenger(rider);
         if (!level().isClientSide && rear(rider)) entityData.set(REAR, Optional.empty());
     }
@@ -141,8 +145,9 @@ public final class HalfTrack extends Entity {
         super.positionRider(rider, move);
         if (!level().isClientSide || !(rider instanceof Player player)) return;
         // ClientLevel saves the passenger's old pose AFTER the vehicle ticks.
-        // Apply the turn here so camera, head and chassis interpolate together.
-        if (player.isLocalPlayer() && lastLookTick != tickCount) {
+        // The driver's world-space look is the steering target. Only the rear
+        // passenger rides along with chassis turns, or yaw would feed back.
+        if (player.isLocalPlayer() && rear(player) && lastLookTick != tickCount) {
             lastLookTick = tickCount;
             float rotation = Mth.wrapDegrees(getYRot() - yRotO);
             player.setYRot(player.getYRot() + rotation);
@@ -212,29 +217,39 @@ public final class HalfTrack extends Entity {
         return InteractionResult.CONSUME;
     }
 
-    // Movement stays authoritative on the server. Vanilla sends both riding
-    // axes for passengers, so a rear passenger never owns the vehicle.
+    // Vanilla sends the mounted player's look and throttle to the server.
+    // Never use the rear passenger's view or the camera's vertical angle.
     private void drive(ServerLevel level) {
         ServerPlayer driver = driver() instanceof ServerPlayer p ? p : null;
         int buttons = Kettenrad.signals(level, position(), driver);
         // Server-side input decays again (0.98²) between keyboard packets.
         float throttle = driver == null ? 0 : Math.abs(driver.zza) >= .96f
             ? Math.signum(driver.zza) : driver.zza / .98f;
-        float steer = driver == null ? 0 : Mth.clamp(driver.xxa / .98f, -1, 1);
-        if (buttons != 0 && (driver == null || (Math.abs(throttle)+Math.abs(steer) < .01f))) {
+        boolean brake = (buttons & 16) != 0;
+        boolean remote = brake || (buttons != 0 && Math.abs(throttle) < .01f);
+        float targetTurn = 0;
+        boolean mouse = false;
+        if (remote) {
             throttle = (buttons & 1) - ((buttons >> 1) & 1);
-            steer = ((buttons >> 2) & 1) - ((buttons >> 3) & 1);
+            targetTurn = MAX_TURN * (((buttons >> 3) & 1) - ((buttons >> 2) & 1));
+            if (driver != null) remoteLook = driver.getYRot();
+        } else if (driver != null && driver.getYRot() != remoteLook) {
+            remoteLook = Float.NaN;
+            mouse = true;
+            targetTurn = Mth.clamp(Mth.wrapDegrees(driver.getYRot() - getYRot()), -MAX_TURN, MAX_TURN);
         }
-        if ((buttons & 16) != 0) {
+        if (brake) {
             speed = 0;
-            throttle = steer = 0;
+            throttle = steering = targetTurn = 0;
         }
         double goal = throttle * (throttle < 0 ? .19 : FORWARD_SPEED);
         if (isInWater()) goal *= .25;
         if (onGround()) {
             double rate = Math.abs(goal) < .01 ? .042 : .022;
             speed += Mth.clamp(goal - speed, -rate, rate);
-            steering = Mth.approach(steering, -steer * 3.25f, .95f);
+            steering = Mth.approach(steering, targetTurn, .95f);
+            // Stop exactly on the requested heading, even after a sudden reversal.
+            if (mouse) steering = Mth.clamp(steering, Math.min(0, targetTurn), Math.max(0, targetTurn));
             float yaw = getYRot() + steering;
             if (level.noCollision(this, tracks(yaw).deflate(1e-5))) {
                 setYRot(yaw);
@@ -351,6 +366,17 @@ public final class HalfTrack extends Entity {
             setXRot(Mth.lerp(alpha, getXRot(), targetPitch));
             setPos(before.lerp(new Vec3(targetX,targetY,targetZ), alpha));
             distance += (float)position().subtract(before).dot(forward());
+        }
+        else {
+            // A small stationary adjustment can change HEADING without crossing
+            // the threshold for a vanilla rotation packet.
+            float delta = Mth.wrapDegrees(entityData.get(HEADING) - getYRot());
+            if (Math.abs(delta) < 1.5f && delta != 0) {
+                rotation = delta;
+                setYRot(getYRot() + rotation);
+                setBoundingBox(makeBoundingBox());
+                differential += 10 * WIDTH_SCALE * (float)Math.toRadians(rotation);
+            }
         }
         turn = Mth.approach(turn, Mth.clamp(rotation*6, -22, 22), 4);
     }

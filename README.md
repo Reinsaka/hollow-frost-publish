@@ -2,7 +2,7 @@
 
 简体中文 · [English](README.en.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.2**
+**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.3**
 
 《终末雪原》是一款受つくみず《少女终末旅行》启发的非官方 Minecraft 世界生成模组。你从一间半塌的避难所醒来，门外停着一辆双座履带车。沿雪地里时断时续的公路前进，在废弃街区收集补给，再到支撑柱里寻找通往上层的电梯。
 
@@ -17,7 +17,7 @@
 ## 安装与必需前置
 
 1. 准备 Minecraft Java 1.21.1、NeoForge 21.1.268 和 Java 21。
-2. 将 `hollow-frost-neoforge-1.21.1-2.11.2.jar` 与下表九个独立 JAR 放进实例的 `mods/`。联机时客户端与服务器使用相同版本。
+2. 将 `hollow-frost-neoforge-1.21.1-2.11.3.jar` 与下表九个独立 JAR 放进实例的 `mods/`。联机时客户端与服务器使用相同版本。
 3. 新建普通世界。模组自带主世界高度配置，与 Beyond Y 冲突。升级前备份旧存档，旧区块与早期 Sable 机械车保留原状。已有的 `hollowfrost:half_track` 会使用新版尾梯与碰撞，无需重新生成。
 
 | 必需模组 | 版本 | 文件名 |
@@ -44,12 +44,12 @@ Create 自带 Flywheel、Ponder 和 Registrate。Aeronautics 包含 Simulated �
 | 右键前座或车身前半段 | 坐上驾驶位。若已有人驾驶，改坐空闲的后座 |
 | 右键后座或车尾踏板 | 可单独坐后座。后座不接管驾驶，前座仍可上人 |
 | W / S | 前进、倒车，松开减速。平地满速前进约 6.73 格/秒，相当于原版疾跑的 1.2 倍 |
-| A / D | 左转、右转，停车时也能转向 |
+| 左右移动鼠标 | 车头跟随驾驶员的水平方向，停车时可原地转向。上下看和后座视角不影响方向。 |
 | Shift | 下车 |
 | 右键车尾木箱，或潜行右键车身 | 打开 27 格尾箱，物品随车辆保存 |
 | 右键车头中央的圆灯 | 开关探照灯 |
 
-避难所补给箱里有配对好的 Create 红石遥控器。手持遥控器对空右键进入控制模式，使用 W、S、A、D 驾驶，空格制动，再次右键退出。遥控需要车辆所在区块已加载，并处于同一维度的无线范围内。
+避难所补给箱里有配对好的 Create 红石遥控器。手持遥控器对空右键进入控制模式，使用 W、S、A、D 驾驶，空格制动，再次右键退出。驾驶位上松开遥控按键后，左右移动鼠标即可重新接管方向。遥控需要车辆所在区块已加载，并处于同一维度的无线范围内。
 
 ## 可选扩展
 
@@ -93,7 +93,7 @@ Create 自带 Flywheel、Ponder 和 Registrate。Aeronautics 包含 Simulated �
 
 默认由 ModDevGradle 获取开发依赖。也可以将 `HF_MC_HOME` 指向含 `versions/` 和 `libraries/` 的本地游戏目录，使用已安装的 NeoForge 类库。默认实例名为 `1.21.1-NeoForge`，可用 `-Pprofile=实例名` 指定。
 
-构建产物位于 `build/libs/hollow-frost-neoforge-1.21.1-2.11.2.jar`。温度兼容模组和霜线材质包分别独立发布。
+构建产物位于 `build/libs/hollow-frost-neoforge-1.21.1-2.11.3.jar`。温度兼容模组和霜线材质包分别独立发布。
 
 ## 原作与版权
 
