@@ -17,7 +17,9 @@ import java.util.function.BiConsumer;
  * This overlay is sampled after vanilla propagation, so its edge cannot spread. */
 public final class BeamField {
     public static final int RANGE=32;
-    private static final double COS2=Math.pow(Math.cos(Math.toRadians(22.5)),2);
+    private static final double HALF_ANGLE=Math.toRadians(22.5);
+    private static final double COS2=Math.pow(Math.cos(HALF_ANGLE),2);
+    private static final double SPREAD2=Math.pow(Math.tan(HALF_ANGLE),2);
     public interface Owner { BeamField hollowfrost$field(); }
     public static BeamField of(Level level){return ((Owner)level).hollowfrost$field();}
     public static BiConsumer<Level,Long> redraw=(l,k)->{};
@@ -164,9 +166,19 @@ public final class BeamField {
         if(l.isClientSide)for(long k:changed)redraw.accept(l,k);
     }
 
+    private static double brightness(double r2){return Math.min(15.,540./r2);}
     public static int intensity(double squaredDistance){
         return squaredDistance<=0||squaredDistance>RANGE*RANGE?0:
-            Math.min(15,(int)Math.round(540.0/squaredDistance));
+            (int)Math.round(brightness(squaredDistance));
+    }
+    // Use squared radius for a broad, bright center. Apply smoothstep before
+    // rounding the shader input to block light for vanilla and Sodium.
+    private static int shadedIntensity(double r2,double forward){
+        double forward2=forward*forward;
+        double radial2=Math.max(0.,r2-forward2);
+        double t=Math.max(0.,1.-radial2/(forward2*SPREAD2));
+        double weight=t*t*(3-2*t);
+        return (int)Math.round(brightness(r2)*weight);
     }
     private static Long2ObjectOpenHashMap<byte[]> cast(Level l,Pose pose){
         var result=new Long2ObjectOpenHashMap<byte[]>();
@@ -179,12 +191,14 @@ public final class BeamField {
             double r=dx*dx+dy*dy+dz*dz;
             if(r>RANGE*RANGE||r<.000001)continue;
             double forward=axis.x*dx+axis.y*dy+axis.z*dz;
-            if(forward<=0||forward*forward+1e-9<COS2*r||!visibility.clear(x,y,z,ox,oy,oz))continue;
+            if(forward<=0||forward*forward+1e-9<COS2*r)continue;
+            int value=l.isClientSide?shadedIntensity(r,forward):intensity(r);
+            if(value==0||!visibility.clear(x,y,z,ox,oy,oz))continue;
             int wx=src.getX()+x,wy=src.getY()+y,wz=src.getZ()+z;
             long key=SectionPos.asLong(wx>>4,wy>>4,wz>>4);
             var section=result.get(key);
             if(section==null)result.put(key,section=new byte[4096]);
-            section[index(wx,wy,wz)]=(byte)intensity(r);
+            section[index(wx,wy,wz)]=(byte)value;
         }
         return result;
     }

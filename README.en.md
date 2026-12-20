@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.3**
+**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.4**
 
 Hollow Frost is an unofficial Minecraft world generation mod inspired by *Girls’ Last Tour* by Tsukumizu. You wake up in a half-collapsed shelter with a two-seat half-track parked outside. Follow fragments of road through the snow, search abandoned districts for supplies, and find a working lift to the next level.
 
@@ -12,12 +12,12 @@ Hollow Frost is an unofficial Minecraft world generation mod inspired by *Girls�
 - **17 equally likely city layouts.** Cities grow along rivers, around rings or across several centers. Memorial cities have ordered ranks of tall concrete monuments. Each other city has a grand library you can enter. Roads stretch hundreds of blocks beyond the outskirts before breaking up in the snow.
 - **Routes above and below ground.** Explore street level, three elevated road networks, stations and underground districts. Sinkholes expose underground halls. Bring blocks to cross broken bridges and stairs. Between cities, look for abandoned villages, lattice towers and wrecks.
 - **Travel between levels.** Support towers contain winding stairs and Create elevators. About 10% of lifts supply their own power, 10% need an external FE connection and the rest are wrecked. Inside a working lift, scroll to select a floor and right-click the controls to confirm.
-- **Lighting.** The headlight follows the half-track. Placeable searchlights have adjustable aim, a range of up to 32 blocks and a redstone shutoff.
+- **Lighting.** The headlight follows the half-track. Both vehicle and stationary beams fade gradually toward their edges. Placeable searchlights have adjustable aim, a range of up to 32 blocks and a redstone shutoff.
 
 ## Installation and required mods
 
 1. Install Minecraft Java 1.21.1, NeoForge 21.1.268 and Java 21.
-2. Put `hollow-frost-neoforge-1.21.1-2.11.3.jar` and the nine JARs below in your instance’s `mods/` directory. Use matching versions on the client and server.
+2. Put `hollow-frost-neoforge-1.21.1-2.11.4.jar` and the nine JARs below in your instance’s `mods/` directory. Use matching versions on the client and server.
 3. Create a new world using the Default preset. Hollow Frost sets the Overworld height and conflicts with Beyond Y. Back up existing saves before upgrading. Existing chunks and older Sable vehicles retain their original form. Existing `hollowfrost:half_track` vehicles use the updated steps and collision geometry automatically.
 
 | Required mod | Version | File |
@@ -93,7 +93,7 @@ Point `JAVA_HOME` at JDK 21. Place the nine required JARs in `run/mods/` at the 
 
 ModDevGradle resolves the development dependencies by default. To reuse a local NeoForge installation, set `HF_MC_HOME` to the directory containing `versions/` and `libraries/`. The default profile is `1.21.1-NeoForge`. To use a different one, pass `-Pprofile=YourProfile`.
 
-The build produces `build/libs/hollow-frost-neoforge-1.21.1-2.11.3.jar`. The temperature add-on and Frostline resource pack are separate releases.
+The build produces `build/libs/hollow-frost-neoforge-1.21.1-2.11.4.jar`. The temperature add-on and Frostline resource pack are separate releases.
 
 ## Credits and copyright
 
