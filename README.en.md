@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.1**
+**Minecraft Java 1.21.1 · NeoForge 21.1.268 · Java 21 · Hollow Frost 2.11.2**
 
 Hollow Frost is an unofficial Minecraft world generation mod inspired by *Girls’ Last Tour* by Tsukumizu. You wake up in a half-collapsed shelter with a two-seat half-track parked outside. Follow fragments of road through the snow, search abandoned districts for supplies, and find a working lift to the next level.
 
@@ -17,8 +17,8 @@ Hollow Frost is an unofficial Minecraft world generation mod inspired by *Girls�
 ## Installation and required mods
 
 1. Install Minecraft Java 1.21.1, NeoForge 21.1.268 and Java 21.
-2. Put `hollow-frost-neoforge-1.21.1-2.11.1.jar` and the nine JARs below in your instance’s `mods/` directory. Use matching versions on the client and server.
-3. Create a new world using the Default preset. Hollow Frost sets the Overworld height and conflicts with Beyond Y. Back up existing saves before upgrading. Previously generated chunks and existing mechanical vehicles retain their original form.
+2. Put `hollow-frost-neoforge-1.21.1-2.11.2.jar` and the nine JARs below in your instance’s `mods/` directory. Use matching versions on the client and server.
+3. Create a new world using the Default preset. Hollow Frost sets the Overworld height and conflicts with Beyond Y. Back up existing saves before upgrading. Existing chunks and older Sable vehicles retain their original form. Existing `hollowfrost:half_track` vehicles use the updated steps and collision geometry automatically.
 
 | Required mod | Version | File |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ Look outside the shelter’s south door near X=−5, Z=10. Each new Overworld ge
 
 | Control | Action |
 | --- | --- |
+| Walk forward from the tail | Climb the three steps without jumping on level ground, with or without Lithium 0.15.4. |
 | Right-click the front seat or front half | Take the driver’s seat. If occupied, take the free rear seat. |
 | Right-click the rear seat or boarding steps | Ride as a passenger even when alone. The front seat remains available to a driver. |
 | W / S | Drive forward or reverse. Release to slow down. Forward speed on level ground is about 6.73 blocks per second, 1.2× vanilla sprint speed. |
@@ -92,7 +93,7 @@ Point `JAVA_HOME` at JDK 21. Place the nine required JARs in `run/mods/` at the 
 
 ModDevGradle resolves the development dependencies by default. To reuse a local NeoForge installation, set `HF_MC_HOME` to the directory containing `versions/` and `libraries/`. The default profile is `1.21.1-NeoForge`. To use a different one, pass `-Pprofile=YourProfile`.
 
-The build produces `build/libs/hollow-frost-neoforge-1.21.1-2.11.1.jar`. The temperature add-on and Frostline resource pack are separate releases.
+The build produces `build/libs/hollow-frost-neoforge-1.21.1-2.11.2.jar`. The temperature add-on and Frostline resource pack are separate releases.
 
 ## Credits and copyright
 

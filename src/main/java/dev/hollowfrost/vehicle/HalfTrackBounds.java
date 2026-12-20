@@ -11,9 +11,17 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Broad phase only. Picking uses local boxes and pedestrian collisions use their rotated outlines. */
 public final class HalfTrackBounds extends AABB {
+    // The lowest tread also works when the snow under the tracks is higher than the approach.
+    public static final int STEP_COUNT = 3;
+    public static final double STEP_DEPTH = 5.0 / 16, TAIL = -41.0 / 16;
+    public static double stepTop(int index) { return .25 + .375 * index; }
+    private static AABB tread(int index) {
+        double z = TAIL + index * STEP_DEPTH;
+        return new AABB(-.75, 0, z, .75, stepTop(index), z + STEP_DEPTH);
+    }
+
     private static final AABB[] PARTS = {
-        new AABB(-.75, 0, -2.344, .75, .46, -1.969), // lower tread
-        new AABB(-.75, 0, -1.969, .75, .93, -1.4375),
+        tread(0), tread(1), tread(2),
         new AABB(-.59, .93, -1.665, .59, 1.51, -1.015), // trunk
         new AABB(-1.01, 0, -1.4375, 1.01, 1.24, -.04), // panniers
         new AABB(-.94, 0, -.04, .94, 1.09, .94),
@@ -30,10 +38,14 @@ public final class HalfTrackBounds extends AABB {
     }
 
     private HalfTrackBounds(Vec3 p, float angle, double s, double c) {
-        super(p.x - 1.02*c - 2.35*s, p.y, p.z - 1.02*s - 2.35*c,
-              p.x + 1.02*c + 2.35*s, p.y + 1.62, p.z + 1.02*s + 2.35*c);
+        super(p.x - 1.02*c + TAIL*s, p.y, p.z - 1.02*s + TAIL*c,
+              p.x + 1.02*c - TAIL*s, p.y + 1.62, p.z + 1.02*s - TAIL*c);
         this.origin = p;
         this.angle = angle;
+    }
+
+    boolean matches(Vec3 position, float yaw) {
+        return origin.equals(position) && angle == yaw * Mth.DEG_TO_RAD;
     }
 
     private Vec3 local(Vec3 world) { return world.subtract(origin).yRot(angle); }
@@ -58,7 +70,7 @@ public final class HalfTrackBounds extends AABB {
         return nearest == null ? Optional.empty() : Optional.of(nearest.yRot(-angle).add(origin));
     }
 
-    boolean intersectsBody(AABB box) {
+    public boolean intersectsBody(AABB box) {
         for (AABB band : bands()) if (band.intersects(box)) return true;
         return false;
     }
@@ -77,7 +89,7 @@ public final class HalfTrackBounds extends AABB {
             double depth = Math.abs(w*s) + Math.abs(d*c);
             // At cardinal headings one box per part is exact. Otherwise intersect
             // horizontal strips with both pairs of sides of the oriented rectangle.
-            int n = Math.min(Math.abs(s), Math.abs(c)) < 1e-5 ? 1 : Mth.ceil(depth * 16);
+            int n = Math.min(Math.abs(s), Math.abs(c)) < 1e-5 ? 1 : Mth.ceil(depth * 64);
             double dz = 2 * depth / n;
             for (int i = 0; i < n; i++) {
                 double z = (i + .5) * dz - depth;

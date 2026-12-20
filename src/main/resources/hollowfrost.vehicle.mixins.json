@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.hollowfrost.vehicle.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityGetterMixin"],
+  "mixins": ["EntityGetterMixin", "LithiumCandidatesMixin", "LithiumMovementMixin"],
   "injectors": { "defaultRequire": 1 }
 }

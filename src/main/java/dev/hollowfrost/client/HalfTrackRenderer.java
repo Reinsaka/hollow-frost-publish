@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.hollowfrost.vehicle.HalfTrack;
+import dev.hollowfrost.vehicle.HalfTrackBounds;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.entity.*;
@@ -116,16 +117,18 @@ public final class HalfTrackRenderer extends EntityRenderer<HalfTrack> {
             for(int side : new int[]{-1,1}) box(IRON,side*5.2,17.9,-21,.85,8.7,9.8);
             box(IRON,0,19.6,-26.1,2.5,3.4,.55);
             box(BRASS,0,19.8,-26.46,1.5,2.4,.35);
-            // Two offset, ribbed steel boarding treads below the cargo latch.
-            for(int i=0;i<2;i++) {
-                double y=5.9+6.9*i, z=-34.5+6*i;
-                box(IRON,0,y,z,20,1.2,6);
-                box(EDGE,0,y+.1,z-3,20,.9,.35);
-                for(int j=-4;j<=4;j++) box(STEEL,2*j,y+.68,z,1,.2,5.6);
+            // Match the walkable top of each rib, including the vertical model scale.
+            double depth = HalfTrackBounds.STEP_DEPTH * 16;
+            for(int i=0;i<HalfTrackBounds.STEP_COUNT;i++) {
+                double y=HalfTrackBounds.stepTop(i)*16/HalfTrack.HEIGHT_SCALE-.78;
+                double z=HalfTrackBounds.TAIL*16+(i+.5)*depth;
+                box(IRON,0,y,z,20,1.2,depth);
+                box(EDGE,0,y+.1,z-depth/2,20,.9,.35);
+                for(int j=-4;j<=4;j++) box(STEEL,2*j,y+.68,z,1,.2,depth-.4);
                 for(int side : new int[]{-1,1}) {
-                    box(UNDER,side*9,y-1,z+2,1.3,1.6,9);
-                    box(IRON,side*9,y+1.8,z+2.5,1.25,6.9,1.25);
-                    box(BRASS,side*9,y+.05,z-3.2,1.6,.7,.2);
+                    box(UNDER,side*9,y-1,z+2,1.3,1.6,8);
+                    if(i+1<HalfTrackBounds.STEP_COUNT) box(IRON,side*9,y+2,z+2.5,1.25,5.5,1.25);
+                    box(BRASS,side*9,y+.05,z-depth/2-.2,1.6,.7,.2);
                 }
             }
         }

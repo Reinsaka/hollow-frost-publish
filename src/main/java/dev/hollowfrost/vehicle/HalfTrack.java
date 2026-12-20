@@ -120,6 +120,7 @@ public final class HalfTrack extends Entity {
     }
 
     @Override protected AABB makeBoundingBox() {
+        if (getBoundingBox() instanceof HalfTrackBounds body && body.matches(position(), getYRot())) return body;
         return new HalfTrackBounds(position(), getYRot());
     }
 
@@ -178,7 +179,7 @@ public final class HalfTrack extends Entity {
         if (player.isSecondaryUseActive()) return openCargo(player);
         Vec3 local = hit.yRot(getYRot() * Mth.DEG_TO_RAD);
         double z = local.z, x = Math.abs(local.x);
-        if (z < -1.015 && x <= .61 && hit.y > .89) return openCargo(player);
+        if (z >= -1.67 && z < -1.015 && x <= .61 && hit.y > .89) return openCargo(player);
         if (z > 1.02 && hit.y > .96 * HEIGHT_SCALE && x < .38 * WIDTH_SCALE) {
             if (!level().isClientSide) entityData.set(LAMP, !lit());
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -216,7 +217,9 @@ public final class HalfTrack extends Entity {
     private void drive(ServerLevel level) {
         ServerPlayer driver = driver() instanceof ServerPlayer p ? p : null;
         int buttons = Kettenrad.signals(level, position(), driver);
-        float throttle = driver == null ? 0 : Mth.clamp(driver.zza / .98f, -1, 1);
+        // Server-side input decays again (0.98²) between keyboard packets.
+        float throttle = driver == null ? 0 : Math.abs(driver.zza) >= .96f
+            ? Math.signum(driver.zza) : driver.zza / .98f;
         float steer = driver == null ? 0 : Mth.clamp(driver.xxa / .98f, -1, 1);
         if (buttons != 0 && (driver == null || (Math.abs(throttle)+Math.abs(steer) < .01f))) {
             throttle = (buttons & 1) - ((buttons >> 1) & 1);
@@ -248,11 +251,13 @@ public final class HalfTrack extends Entity {
         }
         setDeltaMovement(motion);
         // Only the tracks support the vehicle on terrain, never the overhanging stairs.
+        AABB previous = getBoundingBox();
         setBoundingBox(tracks(getYRot()));
         try {
             move(MoverType.SELF, motion);
         } finally {
-            setBoundingBox(makeBoundingBox());
+            setBoundingBox(previous instanceof HalfTrackBounds body && body.matches(position(), getYRot())
+                ? previous : makeBoundingBox());
         }
         if (horizontalCollision) speed *= .3;
         setDeltaMovement(flat.x, onGround() ? 0 : drop, flat.z);
